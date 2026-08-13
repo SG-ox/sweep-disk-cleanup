@@ -39,7 +39,8 @@ duplicate detection, the whole thing.
 </tr>
 </table>
 
-## Why Rust + Tauri instead of Electron
+## Why Rust + Tauri instead of Electron 
+
 
 Because I wanted scanning a few hundred thousand files to actually be fast, and I
 didn't want to ship a bundled Chromium *and* a bundled Node runtime just to check disk
