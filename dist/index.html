@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<div class="stage">
+  <div class="shell">
+    <div class="aurora"></div>
+    <div class="veil"></div>
+    <div class="scanlines"></div>
+
+    <div class="glass">
+
+      <div class="titlebar" data-tauri-drag-region>
+        <span class="mark" data-tauri-drag-region>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e9f0f8" stroke-width="1.5" stroke-linecap="round"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line></svg>
+        </span>
+        <span class="wordmark" data-tauri-drag-region>SWEEP</span>
+        <span class="machine" id="machine" data-tauri-drag-region></span>
+        <span class="badge-admin" id="adminBadge" style="display:none">ADMINISTRATOR</span>
+        <div class="winbtns">
+          <span class="winbtn" id="btnMin" title="Minimise"><svg width="10" height="10" viewBox="0 0 12 12" stroke="rgba(233,240,248,.75)" stroke-width="1.2" stroke-linecap="round"><line x1="1.5" y1="6" x2="10.5" y2="6"></line></svg></span>
+          <span class="winbtn" id="btnMax" title="Maximise"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="rgba(233,240,248,.75)" stroke-width="1.2"><rect x="2" y="2" width="8" height="8" rx="1.6"></rect></svg></span>
+          <span class="winbtn close" id="btnClose" title="Close"><svg width="10" height="10" viewBox="0 0 12 12" stroke="#f2b8b8" stroke-width="1.3" stroke-linecap="round"><line x1="2.2" y1="2.2" x2="9.8" y2="9.8"></line><line x1="9.8" y1="2.2" x2="2.2" y2="9.8"></line></svg></span>
+        </div>
+      </div>
+
+      <div class="body">
+
+        <aside class="sidebar">
+          <div class="eyebrow">WORKSPACE</div>
+
+          <div class="nav on" data-go="dashboard">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.6"></rect><rect x="14" y="3" width="7" height="7" rx="1.6"></rect><rect x="14" y="14" width="7" height="7" rx="1.6"></rect><rect x="3" y="14" width="7" height="7" rx="1.6"></rect></svg>Overview</div>
+
+          <div class="nav" data-go="drives">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line></svg>Drive map</div>
+
+          <div class="nav" data-go="cleanup">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>Cleanup
+            <span class="pill-count" id="navCatCount">—</span></div>
+
+          <div class="nav" data-go="large">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><line x1="9" y1="15" x2="15" y2="15"></line></svg>Large &amp; old</div>
+
+          <div class="nav" data-go="activity">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Activity
+            <span class="dot"></span></div>
+
+          <div class="nav" data-go="settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line><circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="8" cy="18" r="2"></circle></svg>Settings</div>
+
+          <div class="reclaim">
+            <div class="eyebrow" style="margin-bottom:8px">RECLAIMABLE</div>
+            <div class="big"><span id="reclaimVal" style="font-size:38px;color:var(--ink);margin:0">—</span><span id="reclaimUnit"></span></div>
+            <div class="sub" id="reclaimSub">Run a scan to find out</div>
+          </div>
+        </aside>
+
+        <main class="content">
+
+          <!-- ---------------------------------------------- overview -->
+          <section class="screen on" id="s-dashboard">
+            <div class="pad flexcol" style="overflow-y:auto">
+              <div class="head">
+                <div>
+                  <div class="kicker">THIS PC</div>
+                  <div class="h1">Overview</div>
+                </div>
+                <div class="right">
+                  <span class="stamp" id="lastScan">Not scanned yet</span>
+                  <button class="btn" id="btnRescanTop">Rescan</button>
+                  <button class="btn primary lit" id="btnScan">Run scan</button>
+                </div>
+              </div>
+
+              <div class="drives" id="driveCards"></div>
+
+              <div class="two">
+                <div class="card">
+                  <div style="display:flex;align-items:baseline;margin-bottom:14px">
+                    <div class="h2">Safe to clear</div>
+                    <span class="stamp" style="margin-left:auto" id="catSummary">not scanned</span>
+                  </div>
+                  <div id="topCats"></div>
+                  <div class="pushdown">
+                    <button class="btn primary wide" id="btnReview" style="margin-top:18px">Review the list</button>
+                    <div class="stamp" style="text-align:center;margin-top:10px;font-size:11.5px">Nothing is removed until you confirm each line.</div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div style="display:flex;align-items:center;gap:9px">
+                    <div class="h2">Recent changes</div>
+                    <span class="dot"></span>
+                  </div>
+                  <div class="stamp" style="margin:5px 0 16px" id="watchNote">Watching your personal folders</div>
+                  <div id="recentEvents"></div>
+                  <div class="pushdown">
+                    <button class="btn wide" style="height:40px;font-size:13.5px;margin-top:18px" data-go="activity">Open activity</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- --------------------------------------------- drive map -->
+          <section class="screen" id="s-drives">
+            <div class="pad flexcol">
+              <div class="head" style="margin-bottom:16px">
+                <div>
+                  <div class="kicker">DRIVE MAP</div>
+                  <div class="h1" id="mapTitle">Drive map</div>
+                </div>
+                <div class="right">
+                  <button class="btn sm" id="btnMapUp">Up one level</button>
+                  <button class="btn sm" id="btnMapRescan">Rescan</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap" id="mapDriveTabs"></div>
+              <div class="crumbs" id="mapCrumbs"></div>
+              <div class="maplayout">
+                <div class="mapbox"><div class="mapinner" id="mapInner"></div></div>
+                <div class="mapside">
+                  <div class="card" style="padding:16px;border-radius:18px">
+                    <div class="eyebrow" style="margin-bottom:11px">SPACE USED</div>
+                    <div class="heatbar"></div>
+                    <div style="display:flex;justify-content:space-between;font:400 11px/1 Barlow,sans-serif;color:rgba(233,240,248,.42);margin-top:8px"><span>a sliver</span><span>a big chunk</span></div>
+                    <div style="font:400 12px/1.5 Barlow,sans-serif;color:var(--ink-60);margin-top:11px">Each block is a folder. Bigger and redder means it is eating more of this folder. Click one to open it.</div>
+                    <div class="stamp" id="mapNote" style="font-size:11.5px;line-height:1.5;margin-top:9px"></div>
+                  </div>
+                  <div class="selcard" id="mapSel"></div>
+                  <div style="font:400 11.5px/1.5 Barlow,sans-serif;color:var(--ink-35)">Read-only view. Sweep never moves a file from the map — deletions happen from the cleanup list.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ----------------------------------------------- cleanup -->
+          <section class="screen" id="s-cleanup">
+            <div class="pad flexcol">
+              <div class="head" style="margin-bottom:8px">
+                <div>
+                  <div class="kicker">STEP 1 OF 2 — REVIEW</div>
+                  <div class="h1">Cleanup list</div>
+                </div>
+                <div class="right">
+                  <button class="btn sm" id="btnSelectSafe">Select safe only</button>
+                  <button class="btn sm" id="btnClearAll">Clear all</button>
+                </div>
+              </div>
+              <div style="font:400 13.5px/1.5 Barlow,sans-serif;color:var(--ink-60);margin-bottom:18px;max-width:680px">
+                Tick what you want gone. Nothing is touched until you confirm on the next screen, and anything sent to the Recycle Bin can be put back.
+              </div>
+              <div class="table">
+                <div class="thead"><span></span><span>Item</span><span>Risk</span><span>Age</span><span style="text-align:right">Size</span></div>
+                <div id="catRows"></div>
+              </div>
+              <div class="summary">
+                <div>
+                  <div class="tot"><span id="selTotal" style="font-size:30px;color:var(--ink)">0</span> <span id="selUnit">GB selected</span></div>
+                  <div class="stamp" style="margin-top:6px" id="selSub">0 categories selected</div>
+                </div>
+                <div style="flex:1;max-width:300px;min-width:180px">
+                  <div class="aftertrack"><i id="afterBar" style="width:0"></i><b id="afterTick" style="left:0"></b></div>
+                  <div style="font:400 10.5px/1 Barlow,sans-serif;color:var(--ink-40);margin-top:7px" id="afterNote">the tick marks today</div>
+                </div>
+                <button class="btn primary lit" id="btnConfirm" style="height:48px;margin-left:auto;padding:0 30px;font-size:15px">Continue to confirm</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- --------------------------------------------- large&old -->
+          <section class="screen" id="s-large">
+            <div class="pad flexcol">
+              <div class="head" style="margin-bottom:18px">
+                <div>
+                  <div class="kicker">SORTED BY SIZE</div>
+                  <div class="h1">Large &amp; old files</div>
+                </div>
+                <div class="right">
+                  <div>
+                    <div class="stamp" style="font-size:11px;margin-bottom:6px">Bigger than</div>
+                    <div class="seg" id="segSize">
+                      <span data-v="52428800">50 MB</span><span data-v="209715200">200 MB</span><span class="on" data-v="524288000">500 MB</span><span data-v="2147483648">2 GB</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="stamp" style="font-size:11px;margin-bottom:6px">Not opened in</div>
+                    <div class="seg" id="segAge">
+                      <span class="on" data-v="0">Any time</span><span data-v="90">3 months</span><span data-v="180">6 months</span><span data-v="365">1 year</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column">
+                <div class="lhead"><span></span><span>Name</span><span>Where</span><span>Kind</span><span>Last opened</span><span style="text-align:right">Size</span></div>
+                <div style="flex:1;min-height:0;overflow-y:auto" id="largeRows"></div>
+                <div style="display:flex;align-items:center;gap:14px;margin-top:14px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)">
+                  <span class="stamp" id="largeSel">Nothing selected</span>
+                  <button class="btn sm" id="btnLargeOpen" style="margin-left:auto">Open in Explorer</button>
+                  <button class="btn sm primary" id="btnLargeRecycle">Send to Recycle Bin</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------------------------------------------- activity -->
+          <section class="screen" id="s-activity">
+            <div class="actwrap">
+              <div class="actmain">
+                <div style="margin-bottom:16px">
+                  <div class="kicker" id="watchKicker">WATCHING YOUR FOLDERS</div>
+                  <div class="h1">Live changes</div>
+                </div>
+                <div class="livebar">
+                  <div class="sheen"></div>
+                  <span class="dot" style="width:9px;height:9px;flex:none"></span>
+                  <span style="font:500 14px/1.3 Barlow,sans-serif;flex:1;position:relative" id="liveSentence">Watching for changes…</span>
+                  <div style="width:190px;height:7px;border-radius:999px;background:rgba(255,255,255,.1);position:relative;flex:none;overflow:hidden">
+                    <div id="liveBar" style="position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:999px;background:linear-gradient(90deg,#7fa9d6,#c3ddf5);box-shadow:0 0 16px rgba(148,188,227,.8);transition:width .4s"></div>
+                  </div>
+                  <span class="stamp" style="font-size:11.5px;flex:none;position:relative">grouped every few seconds</span>
+                </div>
+                <div class="actlist" id="actList"></div>
+              </div>
+              <div class="actside" id="actSide"></div>
+            </div>
+          </section>
+
+          <!-- -------------------------------------------------- scan -->
+          <section class="screen" id="s-scan">
+            <div class="scanwrap">
+              <div class="inner">
+                <div class="kicker" style="margin-bottom:14px" id="scanKicker">SCANNING — THIS CAN TAKE A FEW MINUTES</div>
+                <div style="display:flex;align-items:flex-end;gap:18px;margin-bottom:22px">
+                  <div class="pctbig" id="scanPct">0%</div>
+                  <div style="padding-bottom:10px;min-width:0">
+                    <div style="font:500 15px/1.3 Barlow,sans-serif" id="scanDrive">Reading…</div>
+                    <div class="mono" style="font-size:12.5px;line-height:1.4;color:var(--ink-45);word-break:break-all" id="scanPath"></div>
+                  </div>
+                </div>
+                <div class="scantrack"><i id="scanBar" style="width:0"></i></div>
+                <div style="display:flex;justify-content:space-between;font:400 12px/1 Barlow,sans-serif;color:var(--ink-45);margin-bottom:32px">
+                  <span id="scanFiles">0 files read</span><span id="scanDrives"></span>
+                </div>
+                <div class="tri">
+                  <div class="card"><div class="k">Read so far</div><div class="v" id="scanBytes">0 <span>GB</span></div></div>
+                  <div class="card"><div class="k">Files read</div><div class="v" id="scanDirs">0</div></div>
+                  <div class="card"><div class="k">Time left</div><div class="v" id="scanEta">—</div></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span style="font:400 13px/1.5 Barlow,sans-serif;color:var(--ink-50);flex:1">You can keep using your PC. Sweep reads only — nothing is changed while it scans.</span>
+                  <button class="btn sm" id="btnScanBg">Run in background</button>
+                  <button class="btn sm ghost" id="btnScanStop">Stop</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------------------------------------------- settings -->
+          <section class="screen" id="s-settings">
+            <div class="pad">
+              <div class="kicker">PREFERENCES</div>
+              <div class="h1" style="margin-bottom:24px">Settings</div>
+              <div class="setwrap">
+
+                <div class="card">
+                  <div class="h2" style="margin-bottom:16px">Scanning</div>
+                  <div class="stamp" style="font-size:12px;margin-bottom:9px">How often should Sweep remind you to look for junk?</div>
+                  <div class="seg" id="segSchedule">
+                    <span data-v="never">Never</span><span data-v="weekly">Weekly</span><span data-v="daily">Daily</span><span data-v="login">On login</span>
+                  </div>
+                  <div class="stamp" style="font-size:12px;margin:18px 0 9px">Drives to include</div>
+                  <div style="display:flex;gap:10px;flex-wrap:wrap" id="setDrives"></div>
+                  <div class="check" id="autostartRow" style="margin:20px 0 0">
+                    <span class="box" style="margin-top:2px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#08111c" stroke-width="3.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                    <span><span class="t1">Start Sweep when I sign in</span><span class="t2">Opens minimised and idles in the background. It does not scan on its own.</span></span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="h2" style="margin-bottom:16px">Safety</div>
+                  <div class="check" data-toggle="confirm_before_delete">
+                    <span class="box" style="margin-top:2px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#08111c" stroke-width="3.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                    <span><span class="t1">Always show me the list before deleting</span><span class="t2">Turning this off is not recommended.</span></span>
+                  </div>
+                  <div class="check" data-toggle="use_recycle_bin">
+                    <span class="box" style="margin-top:2px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#08111c" stroke-width="3.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                    <span><span class="t1">Send cache files to the Recycle Bin too</span><span class="t2">Slower, but everything stays recoverable. Your own files always go to the bin either way.</span></span>
+                  </div>
+                  <div class="check" data-toggle="watch_enabled">
+                    <span class="box" style="margin-top:2px"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#08111c" stroke-width="3.4" stroke-linecap="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                    <span><span class="t1">Watch my folders for changes</span><span class="t2">Powers the Activity screen. Nothing leaves this PC.</span></span>
+                  </div>
+                  <div class="stamp" style="font-size:12px;margin:18px 0 9px">Never touch these folders</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:9px" id="setExcluded"></div>
+                </div>
+
+                <div class="card">
+                  <div class="h2" style="margin-bottom:16px">Live activity</div>
+                  <div class="stamp" style="font-size:12px;margin-bottom:9px">How often the activity list refreshes</div>
+                  <div class="seg" id="segActivity">
+                    <span data-v="instant">Instantly</span><span data-v="batched">Every few seconds</span><span data-v="manual">Only when I ask</span>
+                  </div>
+                  <div class="stamp" style="font-size:12.5px;line-height:1.4;margin-top:10px">Grouping changes into small batches keeps the list readable and uses less battery.</div>
+                  <div class="stamp" style="font-size:12px;margin:18px 0 11px">Warn me when a drive passes</div>
+                  <div style="display:flex;align-items:center;gap:16px">
+                    <div class="slider" id="warnSlider"><i></i><b></b></div>
+                    <span class="num" style="font-size:22px;width:56px" id="warnPct">85%</span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="h2" style="margin-bottom:10px">About</div>
+                  <div class="stamp" style="font-size:12.5px;line-height:1.6">
+                    Sweep 1.0 — a Rust + Tauri desktop app. Scanning, treemapping, duplicate detection and deletion all run in the Rust process; this window is only the view.
+                    Deletion is restricted to paths Sweep's own scanners produced, and every one is re-checked against a protected-path list immediately before removal.
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </section>
+
+        </main>
+      </div>
+
+      <div class="modal" id="modal">
+        <div class="sheet" id="sheet"></div>
+      </div>
+      <div class="toast" id="toast"></div>
+
+    </div>
+  </div>
+</div>
+
+<div class="rz rz-n" data-rz="North"></div>
+<div class="rz rz-s" data-rz="South"></div>
+<div class="rz rz-w" data-rz="West"></div>
+<div class="rz rz-e" data-rz="East"></div>
+<div class="rz rz-nw" data-rz="NorthWest"></div>
+<div class="rz rz-ne" data-rz="NorthEast"></div>
+<div class="rz rz-sw" data-rz="SouthWest"></div>
+<div class="rz rz-se" data-rz="SouthEast"></div>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

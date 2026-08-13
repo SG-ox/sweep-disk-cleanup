@@ -1,0 +1,13 @@
+# Rust / Cargo build output
+/src-tauri/target/
+
+# Tauri-generated (regenerated on build)
+/src-tauri/gen/schemas/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
