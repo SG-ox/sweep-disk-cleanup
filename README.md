@@ -11,7 +11,7 @@ turned it into an actual working app: real disk scanning, a real treemap, real
 duplicate detection, the whole thing.
 
 ## What it looks like
- 
+
 <table>
 <tr>
 <td width="50%"><img src="screenshots/overview.png" alt="Overview screen"></td>
