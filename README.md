@@ -1,178 +1,188 @@
-# Sweep — disk cleanup for Windows
+# Sweep
 
-A working desktop app built from the Claude Design project
-**"Sweep Disk Cleanup v2"** (`File Cleanup Tool UI`). The Rust process does all
-the work — volume enumeration, a parallel folder walk, squarified treemap
-layout, nine cleanup scanners, byte-for-byte duplicate detection, deletion and
-a live file system watcher. The window is a static page that only renders what
-Rust reports.
+My disk kept filling up and every "cleaner" app I could find was either abandonware,
+bundled a browser toolbar, or wanted a subscription to tell me my `%TEMP%` folder is
+big. So I built my own. It's a native Windows app, it's fast because it's Rust, and it
+doesn't do anything to your files that you didn't explicitly ask for.
+
+Started from a UI I put together in [Claude Design](https://claude.ai/design) (a
+glassy, dark, kind of dramatic "hacker workstation" look — see for yourself below) and
+turned it into an actual working app: real disk scanning, a real treemap, real
+duplicate detection, the whole thing.
+
+## What it looks like
+
+<table>
+<tr>
+<td width="50%"><img src="screenshots/overview.png" alt="Overview screen"></td>
+<td width="50%"><img src="screenshots/drive-map.png" alt="Drive map treemap"></td>
+</tr>
+<tr>
+<td align="center"><sub>Overview — every drive, and what's safe to clear</sub></td>
+<td align="center"><sub>Drive map — a treemap of where your space actually went</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/cleanup.png" alt="Cleanup list"></td>
+<td width="50%"><img src="screenshots/large-and-old.png" alt="Large and old files"></td>
+</tr>
+<tr>
+<td align="center"><sub>Cleanup list — tick what you want gone, nothing happens until you confirm</sub></td>
+<td align="center"><sub>Large & old — every big file, sorted, filterable by last-opened</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="screenshots/activity.png" alt="Live activity feed"></td>
+<td width="50%"><img src="screenshots/settings.png" alt="Settings screen"></td>
+</tr>
+<tr>
+<td align="center"><sub>Activity — watches your folders live, no polling</sub></td>
+<td align="center"><sub>Settings — what gets scanned, what never gets touched</sub></td>
+</tr>
+</table>
+
+## Why Rust + Tauri instead of Electron
+
+Because I wanted scanning a few hundred thousand files to actually be fast, and I
+didn't want to ship a bundled Chromium *and* a bundled Node runtime just to check disk
+usage. Tauri gives you one native binary — the OS's own WebView2 renders the UI, Rust
+does literally everything else. The result is a ~5 MB executable that walks roughly
+1.3 million files in about 10 seconds on my NVMe drive, using `rayon` to fan the walk
+out across every core.
+
+## What's actually in it
+
+- **Overview** — every mounted drive, real free/used bytes, colour-coded by how full
+  it is.
+- **Scan** — a parallel folder walk that builds a full size tree plus an index of
+  every large file, streaming live progress (%, files read, ETA) while it runs. You
+  can cancel it any time; nothing is written to disk during a scan, ever.
+- **Drive map** — a squarified treemap you can click through folder by folder.
+  Read-only — this screen can't delete anything, it's just for looking. I capped it at
+  14 cells per view with a "N smaller folders" tile for the long tail, because a raw
+  treemap of a real drive root is just noise otherwise. Click the tile and it opens
+  into its own full view instead of hiding the small stuff.
+- **Cleanup** — nine categories, each backed by a real scanner: temp files, leftover
+  installers, the Recycle Bin, Windows Update leftovers, logs & crash dumps,
+  byte-for-byte duplicate detection (BLAKE3, not just "same size"), unused apps,
+  thumbnail caches, and browser caches across every major browser. Tick what you want,
+  review a confirmation screen that lists exactly what's about to happen, and only
+  then does anything get touched.
+- **Large & old** — every file over 48 MB, filterable by size and by how long since
+  you opened it, one click from "send to Recycle Bin."
+- **Activity** — a live folder watcher (`notify`, no polling loop) so you can see
+  what's actually changing on disk in real time.
+- **Settings** — which drives get scanned, a scan reminder schedule, start-with-Windows,
+  folders that are permanently off-limits, and how chatty the activity feed is.
+
+## Not letting itself get deleted
+
+This part I actually cared about getting right, because a cleanup tool that deletes
+the wrong thing is a disaster, not a bug.
+
+- The UI never sends a file path to delete. It sends a category *id* — the actual list
+  of paths comes from that category's own scanner, server-side. The one place a path
+  crosses the boundary is "Large & old," and even then it's rejected unless it's a
+  path Sweep itself indexed during a scan.
+- Every single path is checked again, right before the delete call, against a
+  protected-path guard. Drive roots, `Program Files`, anything outside a small
+  allowlist inside `%SystemRoot%`, your Documents/Desktop/Downloads/AppData roots, any
+  path with `..` in it, anything you've explicitly excluded in Settings — all
+  hard-refused, no matter what asked for it.
+- Your own files always go to the Recycle Bin. Never a hard delete. Caches follow a
+  setting (on by default) to do the same.
+- "Unused apps" doesn't touch anything — ticking it just opens the Windows uninstaller.
+  Sweep doesn't uninstall software.
+- A file that's open in another program just fails to delete and gets reported as
+  "in use, left alone." No force-closing handles, no drama.
+
+## Running it
+
+You need the Rust MSVC toolchain, the MSVC C++ build tools, and WebView2 (already on
+your machine if you're running Windows 10/11).
+
+```bash
+cd src-tauri
+cargo run --release
+```
+
+There's no Node step, no bundler — `dist/` is plain HTML/CSS/JS that gets baked into
+the binary at compile time, so editing anything in there needs a rebuild. If you want
+an actual installer:
+
+```bash
+cargo install tauri-cli --version "^2"
+cargo tauri build
+```
 
 ```
 sweep/
-├─ src-tauri/            Rust — the whole application
-│  ├─ src/
-│  │  ├─ main.rs         Tauri commands, app state, scan orchestration
-│  │  ├─ drives.rs       Volume enumeration (Win32 file system API)
-│  │  ├─ scan.rs         Parallel directory walk → size tree + large-file index
-│  │  ├─ treemap.rs      Squarified treemap layout
-│  │  ├─ categories.rs   The nine cleanup scanners
-│  │  ├─ clean.rs        Deletion, with the protected-path guard
-│  │  ├─ recyclebin.rs   Recycle Bin query / empty (shell API)
-│  │  ├─ activity.rs     Live folder watcher
-│  │  ├─ settings.rs     Preferences, persisted to %APPDATA%\Sweep
-│  │  └─ util.rs         Time, Windows metadata, deletion guard rails
-│  └─ tauri.conf.json
-└─ dist/                 The view: index.html, app.css, app.js, vendored GSAP + Barlow
+├─ src-tauri/          all the Rust — this is the whole app
+│  └─ src/
+│     ├─ main.rs        Tauri commands, app state, orchestration
+│     ├─ drives.rs       volume enumeration
+│     ├─ scan.rs         the parallel folder walk
+│     ├─ treemap.rs      squarified treemap layout
+│     ├─ categories.rs   the nine cleanup scanners
+│     ├─ clean.rs        deletion + the protected-path guard
+│     ├─ recyclebin.rs   Recycle Bin query/empty
+│     ├─ activity.rs     live folder watcher
+│     ├─ settings.rs     preferences, persisted to %APPDATA%
+│     └─ util.rs         time, metadata, the deletion guard rails
+└─ dist/                the whole UI — HTML/CSS/JS, no framework
 ```
-
-## Build and run
-
-Needs the Rust MSVC toolchain, MSVC C++ build tools, and the WebView2 runtime
-(shipped with Windows 10/11).
-
-```bash
-cd sweep/src-tauri && cargo run --release
-```
-
-The release binary lands at `src-tauri/target/release/sweep.exe` and is
-self-contained apart from the system WebView2 runtime. There is no Node or
-bundler step — `dist/` is plain HTML/CSS/JS and gets embedded into the binary
-at compile time, so **any change under `dist/` needs a rebuild**.
-
-To produce an installer instead, install the Tauri CLI
-(`cargo install tauri-cli --version "^2"`) and run `cargo tauri build`.
-
-## What it actually does
-
-**Overview** — every mounted volume with real capacity, used and free bytes,
-coloured on the same green→red heat ramp as the treemap.
-
-**Scan** — a Rayon-parallel walk of the selected drives. Junctions and symlinks
-are skipped so the walk cannot loop or double-count. Progress (percentage, files
-read, bytes, current path, ETA) streams to the UI on a 130 ms beat and the scan
-can be cancelled mid-flight. Roughly 1.3 million files in ~10 s on an NVMe drive.
-
-**Drive map** — a squarified treemap of the size tree, drillable folder by
-folder with a breadcrumb. Read-only by design: nothing can be deleted from here.
-
-A raw treemap of a drive root degenerates into a handful of big blocks and a
-comb of unreadable slivers, so the backend caps what it draws: at most 14 cells,
-none smaller than 1.4% of the parent. Everything below that is rolled into one
-"N smaller folders" tile. Clicking it re-runs the same layout against the tail
-alone, so the small folders become full-size blocks in their own view — nothing
-is hidden, it is just paged by size. Whatever is still too small to draw at the
-second level is reported as a footnote ("4 folders too small to draw — 22.8 MB
-between them") rather than rendered as a hairline.
-
-**Cleanup** — nine scanners, each returning both a summary and the concrete file
-list it would remove:
-
-| Category | What it collects | Risk |
-| --- | --- | --- |
-| Temporary files | `%TEMP%` and `%SystemRoot%\Temp`, older than a day | safe |
-| Leftover installers | `.exe/.msi/.msix/.appx/.msu` in Downloads, 90 days+ | safe |
-| Recycle bin | queried and emptied through the shell API | check first |
-| Windows Update leftovers | `SoftwareDistribution\Download`, DataStore logs, Delivery Optimization | safe |
-| Logs & crash reports | `Windows\Logs`, `Panther`, `Minidump`, `CrashDumps`, WER queues | safe |
-| Duplicate files | personal folders, ≥1 MiB, matched by size → head hash → full BLAKE3 | check first |
-| Unused apps | registry uninstall entries untouched for a year | check first |
-| Thumbnail & icon cache | `thumbcache_*.db`, `iconcache_*.db` | safe |
-| Browser caches | Chrome, Edge, Brave, Vivaldi, Opera, Firefox — per profile | safe |
-
-**Large & old** — every file over 48 MB from the scan index, filterable by size
-and last-opened age, selectable and removable to the Recycle Bin.
-
-**Activity** — a `notify` watcher over Downloads, Documents, Desktop, Pictures
-and Videos. Repeat events for the same file inside two seconds are collapsed and
-sub-16 KB modifications are dropped, so the list stays readable.
-
-**Settings** — drives to scan, reminder schedule, start-with-Windows, safety
-toggles, excluded folders (native folder picker), activity refresh mode and the
-drive-full warning threshold. Persisted to `%APPDATA%\Sweep\settings.json`.
 
 ## Starting with Windows
 
-The "Start Sweep when I sign in" toggle writes a single per-user registry value —
-no service, no scheduled task, no elevation:
+Toggle it in Settings. It writes one per-user registry value, nothing more —
 
 ```
 HKCU\Software\Microsoft\Windows\CurrentVersion\Run
   Sweep = "<path>\sweep.exe" --startup
 ```
 
-`--startup` brings the window up minimised. Sweep never scans on its own; the
-autostart entry only means it is already open when you want it. Untick the
-setting (or delete that value) to undo it.
+`--startup` just opens the window minimised. Sweep never scans on its own; autostart
+only means it's already sitting there when you want it. Untick it and the value's
+gone.
 
-## Resource use
+## How light it actually is
 
-Measured on the release build, minimised, over a 12-second sample:
+I was pretty obsessive about this, because "resource-hungry cleanup tool" is a genuine
+comedy genre. Minimised, sampled over 12 seconds:
 
 | | |
 | --- | --- |
-| Idle CPU | 0 ms — no measurable wake-ups |
-| Rust process | 11 MB private, 27 MB working set |
-| Whole app | ~370 MB working set across 7 processes |
+| Idle CPU | 0 ms — zero measurable wake-ups |
+| The Rust process itself | 11 MB private, 27 MB working set |
+| Whole app (incl. WebView2) | ~370 MB working set across 7 processes |
 
-The Rust side is genuinely small; the rest is WebView2, which is a Chromium
-instance and is what a webview-based desktop app costs. The GPU process accounts
-for most of it. What was done to keep it down:
+The Rust half is basically free. The rest is WebView2 doing its Chromium thing, which
+is the actual cost of any webview-based desktop app — most of that number is the GPU
+process. Things that keep it down:
 
-- No full-window `backdrop-filter`. Blurring the entire surface every frame is
-  the most expensive thing this UI could do; only the cards blur.
-- The background aurora is built from soft gradient stops rather than a CSS
-  `blur()` filter, so its drift does not re-rasterise the window each frame.
-- **Every looping animation stops when the window loses focus** (`body.idle`),
-  which is what takes idle CPU to zero.
-- The activity pump carries a revision counter and stays silent when nothing has
-  changed, instead of re-rendering the list on a timer.
-- WebView2 launches with background networking, component update, sync, pings,
-  translate and media-router disabled, and a 128 MB JS heap cap.
-- Release profile: fat LTO, one codegen unit, `panic = "abort"`, stripped —
-  4.6 MB binary.
+- No full-window `backdrop-filter` — blurring the entire surface every frame would be
+  the single most expensive thing this UI could do, so only individual cards blur.
+- The background isn't a blurred video, it's layered gradients, so the drift
+  animation doesn't re-rasterise the whole window every frame.
+- **Every animation stops the instant the window loses focus.** That's what gets idle
+  CPU to zero — a backgrounded app should cost nothing.
+- The activity feed only re-renders when something has actually changed (a revision
+  counter, not a timer).
+- WebView2 launches with background networking, telemetry, sync, and auto-update
+  switched off, plus a capped JS heap.
+- Release build: fat LTO, one codegen unit, stripped, `panic = "abort"` → 4.6 MB
+  binary.
 
-If you want the GPU process gone at the cost of software compositing, add
-`--disable-gpu` to `additionalBrowserArgs` in `tauri.conf.json`.
+## Where I deviated from the design
 
-## Safety
-
-Deletion is deliberately hard to misuse:
-
-- **The UI cannot name a path.** It sends a category id; the paths come from the
-  list that category's own scanner built. The one exception is "Large & old",
-  and those paths are rejected unless they appear in the current scan index.
-- **Every path is re-checked immediately before the file system call**
-  (`util::deletion_allowed`). It refuses drive roots, anything under
-  `%SystemRoot%` outside a small allowlist of temp/log/update folders, anything
-  under `Program Files`, the known-folder roots themselves (Documents, Desktop,
-  Downloads, AppData, …), any path containing `..`, and anything inside a folder
-  you excluded in Settings.
-- **Your own files always go to the Recycle Bin** — installers and duplicates
-  are never deleted outright. Caches follow the "Send cache files to the Recycle
-  Bin too" setting, which is on by default.
-- **Unused apps are never removed by Sweep.** Ticking that row opens the Windows
-  uninstaller instead.
-- Files held open by a running program fail to delete and are reported as
-  "in use, left alone" rather than forced.
-- Scanning is read-only. Nothing is written during a scan.
-
-Some categories (Windows Update leftovers, parts of the logs) need Sweep to run
-as administrator to remove everything; without elevation those files are simply
-skipped and counted.
-
-## Differences from the design
-
-- The design's "Old backups & restore points" row is **Browser caches** here.
-  Deleting shadow copies is genuinely dangerous, needs elevation, and removes
-  your ability to roll Windows back — not a good default in a cleanup list.
-- The background video is replaced with a drifting CSS aurora so the app stays
-  self-contained and offline.
-- The window is transparent and undecorated, so only the rounded shell is
-  painted — there is no square backdrop behind it. On Windows this goes through
-  DWM blur-behind with an empty region, which works on Windows 10 as well as 11.
-  Screen-capture tools that use `PrintWindow` will still show black in the
-  transparent margin; that is the capture, not the app.
-- `Sekuya` is not a real font; the design already falls back to Barlow
-  Condensed, which is what is vendored here alongside Barlow.
-- Sample content (drive letters, sizes, file names, the 87.9 GB figure) is
-  replaced by whatever is actually on the machine.
+- The original design had a "restore points" cleanup category. I swapped it for
+  browser caches instead — deleting shadow copies needs elevation, is genuinely
+  dangerous, and kills your ability to roll Windows back. Not something I want as a
+  checkbox in a cleanup list.
+- The background video in the design is a drifting CSS gradient here instead, so the
+  app stays fully offline and self-contained — no video asset to fetch or bundle.
+- It's a normal rectangular window now, not the floating rounded-corner card from the
+  original mockup — wanted it to feel like an actual Windows app, not a hovering
+  panel.
+- `Sekuya` (used in the design) isn't a real installable font, so it falls back to
+  Barlow Condensed, which is what's vendored here.
+- Every number you see is real. Drive letters, sizes, file names — whatever's
+  actually on the machine it's running on.
